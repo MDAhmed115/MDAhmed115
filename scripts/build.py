@@ -30,12 +30,12 @@ def box(x,y,w,h,f,extra=''):
     return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" fill="{f}" {extra}/>'
 def save(name,w,h,body,label,wipe=False):
     if wipe:  # whole card content sweeps in, holds, sweeps out, repeats
-        body=(f'<clipPath id="w"><rect x="0" y="0" width="{w}" height="{h}"><animate attributeName="width" values="0;{w};{w};0;0" keyTimes="0;.2;.82;.96;1" dur="10s" repeatCount="indefinite"/></rect></clipPath>'
+        body=(f'<clipPath id="w"><rect x="0" y="0" width="{w}" height="{h}"><animate attributeName="width" values="0;{w};{w};0;0" keyTimes="0;.2;.82;.96;1" dur="14s" repeatCount="indefinite"/></rect></clipPath>'
               f'<g clip-path="url(#w)">{body}</g>')
     css='''@keyframes glow{0%,100%{opacity:.45}50%{opacity:1}}
 @keyframes rise{0%{opacity:0;transform:translateY(8px)}12%,90%{opacity:1;transform:none}100%{opacity:0}}
 @keyframes type{0%{width:0}35%,100%{width:420px}}
-.g{animation:glow 3s ease-in-out infinite}.r{animation:rise 8s ease-out infinite both}.t{animation:type 7s steps(40) infinite}
+.g{animation:glow 3s ease-in-out infinite}.r{animation:rise 14s ease-out infinite both}.t{animation:type 7s steps(40) infinite}
 @media (prefers-reduced-motion:reduce){.g,.r,.t{animation:none}.s{display:none}}'''
     (A/f'{name}.svg').write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{e(label)}"><style>{css}</style><rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="12" fill="#0d120f" stroke="#1f2d24"/>{body}</svg>')
 def d(s): return f'style="animation-delay:{s:.2f}s"'
@@ -45,7 +45,7 @@ FONT=bytes.fromhex(
 "7E1111117E7F494949363E414141227F4141221C7F494949417F090909013E4149497A7F0808087F00417F41002040413F017F081422417F404040407F020C027F7F0408107F3E4141413E7F090909063E4151215E7F09192946464949493101017F01013F4040403F1F2040201F3F4038403F631408146307087008076151494543"
 "20545454787F48444438384444442038444448"+"7F3854545418087E090102"+"0C5252523E7F0804047800447D40002040443D007F1028440000417F40007C041804787C08040478"
 "38444444387C14141408081414187C7C08040408485454542004"+"3F4440203C4040207C1C2040201C3C4030403C44281028440C5050503C4464544C44")
-CYCLE=10
+CYCLE=14
 
 def cyc(on,off,dim=0):
     return (f'<animate attributeName="opacity" values="{dim};{dim};1;1;{dim};{dim}" '
@@ -147,12 +147,14 @@ def cards(D):
         b+=T(44,33,p['repo'],14,extra='font-weight="700"')+T(20,62,p['text'],12,'#75847a',SANS)
         b+=T(20,82,f"github.com/{USER}/{p['repo']}",10,'#75847a')
         b+=f'<circle cx="25" cy="103" r="5" fill="{G[4]}"/>'+T(36,107,p['lang'],11)+T(390,107,f'★ {stars}',11,'#75847a',extra='text-anchor="end"')
-        save(f'project{i+1}',410,125,b,p['repo'])
+        save(f'project{i+1}',410,125,zoom(b,205,62,.06+i*.08,.66+i*.04),p['repo'])
     for k,label in (('github','GitHub'),('portfolio','My portfolio'),('linkedin','LinkedIn')):
         save(k,260,44,box(20,17,10,10,G[4],'class="g"')+T(130,28,label,15,font=SANS,extra='text-anchor="middle" font-weight="700"'),label)
-    b=T(24,32,'$ git push origin main')+''.join(box(24+i*17,48,12,12,G[1+i%5],f'class="g" {d(i*.08)}') for i in range(46))
-    b+=T(24,90,'Everything up-to-date',12,'#75847a')+T(806,90,f'github.com/{USER}',12,G[4],extra='text-anchor="end"')
+    b=fade(T(24,32,'$ git push origin main'),.03,.88)+''.join(pop(24+i*17,48,12,G[1+i*5//46],.08+i*.009,.64+i*.005) for i in range(46))
+    b+=fade(T(24,90,'Everything up-to-date',12,'#75847a')+T(806,90,f'github.com/{USER}',12,G[4],extra='text-anchor="end"'),.5,.86)
     save('footer',830,110,b,'Everything up-to-date')
+    b=head('Projects','click a card to open it')+''.join(pop(450+i*15,22,11,G[1+i*5//24],.08+i*.018,.64+i*.01) for i in range(24))
+    save('projects',830,52,b,'Projects')
 
 def readme():
     u=f'https://github.com/{USER}'
@@ -168,6 +170,7 @@ def readme():
 </p>
 
 <p align="center">
+{img("projects","100%","Projects")}<br>
 {pr}</p>
 
 <p align="center">
@@ -175,17 +178,40 @@ def readme():
 </p>
 ''')
 
+def kt(on,off,d=.06):
+    on=round(on,4);off=round(off,4)
+    return (f'keyTimes="0;{on};{on+d*.55:.4f};{on+d:.4f};{off};{off+d:.4f};1" dur="14s" repeatCount="indefinite" '
+            'calcMode="spline" keySplines="'+';'.join(['.4 0 .2 1']*6)+'"')
+
 def pop(x,y,w,f,on,off,extra=''):
-    """square that grows in, holds, shrinks out, on the shared loop"""
-    k=f'keyTimes="0;{on:.3f};{on+.05:.3f};{off:.3f};{off+.05:.3f};1" dur="10s" repeatCount="indefinite"'
-    def an(a,small,big): return f'<animate attributeName="{a}" values="{small};{small};{big};{big};{small};{small}" {k}/>'
-    h=w/2
-    return (f'<rect x="{x}" y="{y}" width="{w}" height="{w}" rx="2" fill="{f}" {extra}>'
-            +an('x',x+h,x)+an('y',y+h,y)+an('width',0,w)+an('height',0,w)+'</rect>')
+    """fades in oversized, settles to size; later shrinks and fades in place"""
+    k=kt(on,off);h=w/2;B=w*1.6
+    def an(a,v): return f'<animate attributeName="{a}" values="{";".join(f"{q:.1f}" for q in v)}" {k}/>'
+    c=lambda p:(p+h-B/2, p, p+h)
+    out=f'<rect x="{x}" y="{y}" width="{w}" height="{w}" rx="2" fill="{f}" opacity="0" {extra}>'
+    for a,p in (('x',x),('y',y)):
+        big,norm,mid=c(p);out+=an(a,[big,big,big,norm,norm,mid,mid])
+    for a in ('width','height'): out+=an(a,[B,B,B,w,w,0,0])
+    return out+f'<animate attributeName="opacity" values="0;0;.55;1;1;0;0" {k}/></rect>'
+
+def drop(x,y,w,h,f,on,off):
+    """bar block falls in from above, faint then bright; pulled back up on exit"""
+    k=kt(on,off,.08)
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" fill="{f}" opacity="0">'
+            f'<animate attributeName="y" values="{y-55};{y-55};{y-18};{y};{y};{y-55};{y-55}" {k}/>'
+            f'<animate attributeName="opacity" values="0;0;.35;1;1;0;0" {k}/></rect>')
 
 def fade(body,on,off):
-    return (f'<g>{body}<animate attributeName="opacity" values="0;0;1;1;0;0" '
-            f'keyTimes="0;{on:.3f};{on+.05:.3f};{off:.3f};{off+.05:.3f};1" dur="10s" repeatCount="indefinite"/></g>')
+    k=kt(on,off)
+    return (f'<g opacity="0">{body}<animate attributeName="opacity" values="0;0;.5;1;1;0;0" {k}/>'
+            f'<animateTransform attributeName="transform" type="translate" values="0 7;0 7;0 3;0 0;0 0;0 -5;0 -5" {k}/></g>')
+
+def zoom(body,cx,cy,on,off):
+    """whole card: arrives large and settles, leaves by shrinking"""
+    k=kt(on,off,.1)
+    return (f'<g transform="translate({cx} {cy})"><g opacity="0"><g transform="translate({-cx} {-cy})">{body}</g>'
+            f'<animate attributeName="opacity" values="0;0;.55;1;1;0;0" {k}/>'
+            f'<animateTransform attributeName="transform" type="scale" values="1.12;1.12;1.05;1;1;.82;.82" {k}/></g></g>')
 
 def head(title,sub):
     b=''.join(pop(20+a*7,19+c*7,5,G[2+(a+c)%3],.02+(a+c)*.02,.9+a*.01) for a in range(3) for c in range(2))
@@ -204,9 +230,9 @@ def stats(D):
     vals=[('Commits',D['commits']),('PRs',D['prs']),('Issues',D['issues']),('Stars',sum(v[0] for v in D['repos'].values())),('Repos',len(D['repos']))]
     top=math.log1p(max(v for _,v in vals) or 1)
     for i,(k,v) in enumerate(vals):
-        x=22+i*78;n=max(1,round(math.log1p(v)/top*11)) if v else 0;t=.06+i*.04
+        x=22+i*78;n=max(1,round(math.log1p(v)/top*11)) if v else 0;t=.04+i*.07
         for j in range(n):
-            for c in range(3): b+=pop(x+c*11,195-j*11,9,G[1+min(3,j//3)],t+j*.022,.86-j*.018+i*.01)
+            for c in range(3): b+=drop(x+c*11,195-j*11,9,9,G[2+min(3,j//3)],.04+i*.07+j*.022,.66+i*.035+(n-j)*.006)
         b+=fade(T(x+16,194-n*11,v,13,extra='text-anchor="middle" font-weight="700"'),t+n*.022,.70+i*.04)
         b+=fade(T(x+16,226,k,11,'#75847a',extra='text-anchor="middle"'),t,.89)
     b+=''.join(box(20+i*7,207,5,3,G[1]) for i in range(53))+T(205,248,'log scale',10,'#75847a',extra='text-anchor="middle"')
@@ -219,12 +245,12 @@ def langs(D):
     top=sorted(cnt.items(),key=lambda x:-x[1])[:5];tot=sum(v for _,v in top) or 1
     share=[v*100/tot for _,v in top];n=[int(x) for x in share]
     for i in sorted(range(len(n)),key=lambda i:n[i]-share[i])[:100-sum(n) if n else 0]: n[i]+=1
-    col=[G[4],G[3],G[2],G[1],'#8fb09b']
+    col=['#aff5b4','#3fdc5a','#229a3c','#12662b','#0b3d1d']
     b=head('Languages','by repository')
     cells=[col[i] for i,c in enumerate(n) for _ in range(c)] or [G[0]]*100
     for k,f in enumerate(cells):
         r,c=divmod(k,10)
-        b+=pop(20+c*19,52+r*19,16,f,.05+r*.04+c*.006,.66+(9-r)*.025+c*.004)
+        b+=pop(20+c*19,52+r*19,16,f,.04+k*.0034,.64+(r+c)*.013)
     for i,((l,_),c) in enumerate(zip(top,n)):
         y=75+i*28
         b+=fade(box(232,y-10,11,11,col[i])+T(250,y,l,12)+T(390,y,f'{c}%',12,extra='text-anchor="end" font-weight="700"'),.1+i*.07,.84-i*.04)
@@ -243,7 +269,7 @@ def contrib(D,cur,best,span):
             if wd==0 and day.month!=month:
                 month=day.month
                 if w-last>2: b+=fade(T(x,54,day.strftime('%b'),9,'#75847a'),.04+w*.004,.9);last=w
-            on=.08+w*.0065+wd*.004;off=.74+w*.0025
+            on=.06+w*.0075+wd*.004;off=.66+w*.0036+wd*.002
             ring='stroke="#e6edf3" stroke-width="1"' if lo<=date<=hi else ''
             b+=pop(round(x,1),62+wd*10.4,8.5,G[math.ceil(n/mx*5)] if n else G[0],on,off,ring)
         for name,row in (('Mon',1),('Wed',3),('Fri',5)): b+=fade(T(20,70+row*10.4,name,9,'#75847a'),.06,.9)
