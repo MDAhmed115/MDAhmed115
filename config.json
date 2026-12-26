@@ -1,0 +1,17 @@
+{
+ "username": "MDAhmed115",
+ "name": "Muhammed Ahmed Ashfaq",
+ "role": "CS student at FAST-NUCES",
+ "location": "Karachi, Pakistan",
+ "stack": "C++, HTML, CSS",
+ "avatar": "",
+ "exclude": ["hifazat"],
+ "projects": [
+  {"repo":"AI-Chat-Expense-Tracker","text":"Plain-language chat that logs expenses to Google Sheets","lang":"JavaScript"},
+  {"repo":"Smart-Schedular-Suite","text":"Timetables, study plans, events and tournaments in Qt","lang":"C++"},
+  {"repo":"Connect-4-GUI","text":"Connect 4 with a graphical interface","lang":"C++"},
+  {"repo":"Handwriting-Text-Editor","text":"Turns typed text into handwritten pages, exports PDF","lang":"JavaScript"}
+ ],
+ "portfolio": "https://md-ahmed-ashfaq.vercel.app/",
+ "linkedin": "https://www.linkedin.com/in/muhammed-ahmed-ashfaq-a20ab41b2/"
+}
