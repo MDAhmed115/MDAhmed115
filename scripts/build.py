@@ -28,7 +28,7 @@ def T(x,y,s,size=13,fill='#e6edf3',font=MONO,extra=''):
     return f'<text x="{x}" y="{y}" font-family="{font}" font-size="{size}" fill="{fill}" {extra}>{e(str(s))}</text>'
 def box(x,y,w,h,f,extra=''):
     return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" fill="{f}" {extra}/>'
-def save(name,w,h,body,label,wipe=True):
+def save(name,w,h,body,label,wipe=False):
     if wipe:  # whole card content sweeps in, holds, sweeps out, repeats
         body=(f'<clipPath id="w"><rect x="0" y="0" width="{w}" height="{h}"><animate attributeName="width" values="0;{w};{w};0;0" keyTimes="0;.2;.82;.96;1" dur="10s" repeatCount="indefinite"/></rect></clipPath>'
               f'<g clip-path="url(#w)">{body}</g>')
@@ -174,6 +174,86 @@ def readme():
 {links}{img("footer","100%","git push origin main")}
 </p>
 ''')
+
+def pop(x,y,w,f,on,off,extra=''):
+    """square that grows in, holds, shrinks out, on the shared loop"""
+    k=f'keyTimes="0;{on:.3f};{on+.05:.3f};{off:.3f};{off+.05:.3f};1" dur="10s" repeatCount="indefinite"'
+    def an(a,small,big): return f'<animate attributeName="{a}" values="{small};{small};{big};{big};{small};{small}" {k}/>'
+    h=w/2
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="{w}" rx="2" fill="{f}" {extra}>'
+            +an('x',x+h,x)+an('y',y+h,y)+an('width',0,w)+an('height',0,w)+'</rect>')
+
+def fade(body,on,off):
+    return (f'<g>{body}<animate attributeName="opacity" values="0;0;1;1;0;0" '
+            f'keyTimes="0;{on:.3f};{on+.05:.3f};{off:.3f};{off+.05:.3f};1" dur="10s" repeatCount="indefinite"/></g>')
+
+def head(title,sub):
+    b=''.join(pop(20+a*7,19+c*7,5,G[2+(a+c)%3],.02+(a+c)*.02,.9+a*.01) for a in range(3) for c in range(2))
+    return b+fade(T(48,31,title,15,extra='font-weight="700"'),.03,.91)+fade(T(58+len(title)*9,31,sub,11,'#75847a'),.07,.89)
+
+def about(D,best):
+    b=head('About','git log --graph')+fade(T(24,58,'$ git log --graph --oneline --decorate',13,'#75847a'),.08,.90)
+    b+=fade(box(29,80,2,64,G[2]),.12,.86)
+    for i,t in enumerate((f"(HEAD -> main) Building with {C['stack']}",f"{D['total']} contributions in the last 12 months",f"Longest streak: {best} days")):
+        on=.14+i*.07;off=.84-i*.03
+        b+=pop(24,76+i*32,12,G[4],on,off)+fade(T(50,87+i*32,t),on+.02,off)
+    save('about',830,165,b,'About')
+
+def stats(D):
+    b=head('Stats','last 12 months')
+    vals=[('Commits',D['commits']),('PRs',D['prs']),('Issues',D['issues']),('Stars',sum(v[0] for v in D['repos'].values())),('Repos',len(D['repos']))]
+    top=math.log1p(max(v for _,v in vals) or 1)
+    for i,(k,v) in enumerate(vals):
+        x=22+i*78;n=max(1,round(math.log1p(v)/top*11)) if v else 0;t=.06+i*.04
+        for j in range(n):
+            for c in range(3): b+=pop(x+c*11,195-j*11,9,G[1+min(3,j//3)],t+j*.022,.86-j*.018+i*.01)
+        b+=fade(T(x+16,194-n*11,v,13,extra='text-anchor="middle" font-weight="700"'),t+n*.022,.70+i*.04)
+        b+=fade(T(x+16,226,k,11,'#75847a',extra='text-anchor="middle"'),t,.89)
+    b+=''.join(box(20+i*7,207,5,3,G[1]) for i in range(53))+T(205,248,'log scale',10,'#75847a',extra='text-anchor="middle"')
+    save('stats',410,265,b,', '.join(f'{k} {v}' for k,v in vals))
+
+def langs(D):
+    cnt={}
+    for _,l in D['repos'].values():
+        if l: cnt[l]=cnt.get(l,0)+1
+    top=sorted(cnt.items(),key=lambda x:-x[1])[:5];tot=sum(v for _,v in top) or 1
+    share=[v*100/tot for _,v in top];n=[int(x) for x in share]
+    for i in sorted(range(len(n)),key=lambda i:n[i]-share[i])[:100-sum(n) if n else 0]: n[i]+=1
+    col=[G[4],G[3],G[2],G[1],'#8fb09b']
+    b=head('Languages','by repository')
+    cells=[col[i] for i,c in enumerate(n) for _ in range(c)] or [G[0]]*100
+    for k,f in enumerate(cells):
+        r,c=divmod(k,10)
+        b+=pop(20+c*19,52+r*19,16,f,.05+r*.04+c*.006,.66+(9-r)*.025+c*.004)
+    for i,((l,_),c) in enumerate(zip(top,n)):
+        y=75+i*28
+        b+=fade(box(232,y-10,11,11,col[i])+T(250,y,l,12)+T(390,y,f'{c}%',12,extra='text-anchor="end" font-weight="700"'),.1+i*.07,.84-i*.04)
+    b+=T(20,252,'1 square = 1%',10,'#75847a')
+    save('languages',410,265,b,'Languages: '+', '.join(f'{l} {c}%' for (l,_),c in zip(top,n)))
+
+def contrib(D,cur,best,span):
+    b=head('Contributions','last 12 months')
+    mx=max([n for _,n in D['days']]+[1])
+    lo,hi=(span.split(' to ') if ' to ' in span else ('9','0'))
+    if D['days']:
+        first=dt.date.fromisoformat(D['days'][0][0]);first-=dt.timedelta((first.weekday()+1)%7)
+        month=None;last=-9
+        for date,n in D['days']:
+            day=dt.date.fromisoformat(date);w,wd=divmod((day-first).days,7);x=52+w*10.4
+            if wd==0 and day.month!=month:
+                month=day.month
+                if w-last>2: b+=fade(T(x,54,day.strftime('%b'),9,'#75847a'),.04+w*.004,.9);last=w
+            on=.08+w*.0065+wd*.004;off=.74+w*.0025
+            ring='stroke="#e6edf3" stroke-width="1"' if lo<=date<=hi else ''
+            b+=pop(round(x,1),62+wd*10.4,8.5,G[math.ceil(n/mx*5)] if n else G[0],on,off,ring)
+        for name,row in (('Mon',1),('Wed',3),('Fri',5)): b+=fade(T(20,70+row*10.4,name,9,'#75847a'),.06,.9)
+    b+=''.join(box(610,42+i*8,3,3,G[1]) for i in range(16))
+    for i,(k,v,sub,f) in enumerate((('Total contributions',D['total'],'last 12 months','#e6edf3'),('Current streak',f'{cur} days','' if cur else 'no active streak','#e6edf3'),('Longest streak',f'{best} days',span,G[4]))):
+        y=40+i*46;b+=fade(T(626,y,k,11,'#75847a')+T(626,y+19,v,18,f,extra='font-weight="700"')+T(626,y+32,sub,9,'#75847a'),.15+i*.08,.86-i*.03)
+    b+=box(52,149,9,9,G[3],'stroke="#e6edf3"')+T(67,157,'longest streak',9,'#75847a')
+    b+=T(486,157,'Less',9,'#75847a')+''.join(pop(512+i*12,149,9,c,.3+i*.03,.84) for i,c in enumerate(G))+T(586,157,'More',9,'#75847a')
+    b+=fade(T(52,178,f"{D['total']} contributions in the last year",11),.45,.8)
+    save('contributions',830,190,b,f"{D['total']} contributions, longest streak {best} days")
 
 live=fetch()
 cache=R/'data.json'
