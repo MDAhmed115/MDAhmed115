@@ -28,7 +28,10 @@ def T(x,y,s,size=13,fill='#e6edf3',font=MONO,extra=''):
     return f'<text x="{x}" y="{y}" font-family="{font}" font-size="{size}" fill="{fill}" {extra}>{e(str(s))}</text>'
 def box(x,y,w,h,f,extra=''):
     return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="2" fill="{f}" {extra}/>'
-def save(name,w,h,body,label):
+def save(name,w,h,body,label,wipe=True):
+    if wipe:  # whole card content sweeps in, holds, sweeps out, repeats
+        body=(f'<clipPath id="w"><rect x="0" y="0" width="{w}" height="{h}"><animate attributeName="width" values="0;{w};{w};0;0" keyTimes="0;.2;.82;.96;1" dur="10s" repeatCount="indefinite"/></rect></clipPath>'
+              f'<g clip-path="url(#w)">{body}</g>')
     css='''@keyframes glow{0%,100%{opacity:.45}50%{opacity:1}}
 @keyframes rise{0%{opacity:0;transform:translateY(8px)}12%,90%{opacity:1;transform:none}100%{opacity:0}}
 @keyframes type{0%{width:0}35%,100%{width:420px}}
@@ -37,23 +40,42 @@ def save(name,w,h,body,label):
     (A/f'{name}.svg').write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{e(label)}"><style>{css}</style><rect x=".5" y=".5" width="{w-1}" height="{h-1}" rx="12" fill="#0d120f" stroke="#1f2d24"/>{body}</svg>')
 def d(s): return f'style="animation-delay:{s:.2f}s"'
 
+# classic 5x7 font: five column bytes per letter, A-Z then a-z
+FONT=bytes.fromhex(
+"7E1111117E7F494949363E414141227F4141221C7F494949417F090909013E4149497A7F0808087F00417F41002040413F017F081422417F404040407F020C027F7F0408107F3E4141413E7F090909063E4151215E7F09192946464949493101017F01013F4040403F1F2040201F3F4038403F631408146307087008076151494543"
+"20545454787F48444438384444442038444448"+"7F3854545418087E090102"+"0C5252523E7F0804047800447D40002040443D007F1028440000417F40007C041804787C08040478"
+"38444444387C14141408081414187C7C08040408485454542004"+"3F4440203C4040207C1C2040201C3C4030403C44281028440C5050503C4464544C44")
+CYCLE=10
+
+def cyc(on,off,dim=0):
+    return (f'<animate attributeName="opacity" values="{dim};{dim};1;1;{dim};{dim}" '
+            f'keyTimes="0;{on:.3f};{on+.03:.3f};{off:.3f};{off+.03:.3f};1" dur="{CYCLE}s" repeatCount="indefinite"/>')
+
 def hero(src):
-    im=ImageOps.autocontrast(ImageOps.fit(Image.open(src).convert('L'),(30,30)))
+    im=ImageOps.autocontrast(ImageOps.fit(Image.open(src).convert('L'),(30,30)),cutoff=2)
     b=''
     for y in range(30):
         for x in range(30):
-            r=math.hypot(x-14.5,y-14.5)
-            if r<=15.5: b+=box(590+x*7,25+y*7,6,6,G[1+min(4,im.getpixel((x,y))*5//256)],f'class="g" {d(r*.11)}')
-    b+=T(30,55,f'~/{USER} $ whoami',13,'#75847a')
-    first,_,rest=C['name'].partition(' ')
-    for i,(s,y) in enumerate(((first,105),(rest,147))):
-        b+=T(30,y,s,38,font=SANS,extra='font-weight="700"')
-        # pixel scramble that sweeps away left to right
-        for k in range(int(len(s)*21/9)):
-            for j in range(3):
-                b+=f'<rect class="s" x="{30+k*9}" y="{y-25+j*9}" width="8" height="8" fill="{G[1+(k*7+j*3+i)%5]}" opacity="0"><animate attributeName="opacity" values="1;1;0;0;1" keyTimes="0;{.05+k*.006:.3f};{.09+k*.006:.3f};.97;1" dur="6s" repeatCount="indefinite"/></rect>'
-    b+=T(30,188,C['role'],16,G[5],SANS)+T(30,213,C['location'],13,'#75847a')+T(30,235,'@'+USER,13,G[4])
-    save('hero',830,260,b,f"{C['name']}, {C['role']}, {C['location']}")
+            r=math.hypot(x-14.5,y-14.5)/20.5
+            px=box(25+x*7,25+y*7,6,6,G[min(5,im.getpixel((x,y))*6//256)])
+            b+=box(25+x*7,25+y*7,6,6,G[0])+px[:-2]+'>'+cyc(.02+r*.25,.70+(1-r)*.22)+'</rect>'
+    b+=T(265,55,f'~/{USER} $ whoami',13,'#75847a')
+    name=C['name'];p=min(4.4,540/(len(name)*6))
+    for i,ch in enumerate(name):
+        o=ord(ch)
+        k=o-65 if 65<=o<=90 else o-71 if 97<=o<=122 else None
+        for col in range(5):
+            x=265+(i*6+col)*p;t=(i*6+col)/(len(name)*6)
+            for row in range(7):
+                y=75+row*p;on=.05+t*.35;off=.72+t*.18
+                if k is not None and FONT[k*5+col]>>row&1:
+                    b+=f'<rect x="{x:.1f}" y="{y:.1f}" width="{p-.8:.1f}" height="{p-.8:.1f}" fill="{G[4]}">{cyc(on,off)}</rect>'
+                if (col*5+row*3+i*7)%4==0:  # scramble pixels just ahead of the decode front
+                    b+=(f'<rect class="s" x="{x:.1f}" y="{y:.1f}" width="{p-.8:.1f}" height="{p-.8:.1f}" fill="{G[1+(row+i)%3]}" opacity="0">'
+                        f'<animate attributeName="opacity" calcMode="discrete" values="0;1;0;1;0" keyTimes="0;{max(.001,on-.05):.3f};{on-.025:.3f};{on-.012:.3f};{on+.01:.3f}" dur="{CYCLE}s" repeatCount="indefinite"/></rect>')
+    b+=T(265,150,C['role'],18,font=SANS,extra='font-weight="700"')+T(265,178,C['location'],13,'#75847a')+T(265,203,'@'+USER,13,G[4])
+    b+=T(652,230,'Less',10,'#75847a')+''.join(box(684+i*13,221,10,10,c) for i,c in enumerate(G[:5]))+T(752,230,'More',10,'#75847a')
+    save('hero',830,260,b,f"{name}, {C['role']}, {C['location']}",wipe=False)
 
 def streaks(days):
     best=run=0;end=None;bs=be='';start=''
