@@ -282,3 +282,13 @@ else: src=A/'avatar-seed.png'
 cur,best,span=streaks(D['days'])
 if not D['days']: best,span=D.get('seed_streak',0),''
 hero(src);about(D,best);stats(D);langs(D);contrib(D,cur,best,span);cards(D);readme()
+# new file name whenever a card changes, so an old cached image can't be shown
+import hashlib
+V=A/'v';V.mkdir(exist_ok=True)
+for old in V.glob('*.svg'): old.unlink()
+page=(R/'README.md').read_text()
+for f in A.glob('*.svg'):
+    n=f'{f.stem}-{hashlib.md5(f.read_bytes()).hexdigest()[:8]}.svg'
+    (V/n).write_bytes(f.read_bytes())
+    page=page.replace(f'assets/{f.name}"',f'assets/v/{n}"')
+(R/'README.md').write_text(page)
