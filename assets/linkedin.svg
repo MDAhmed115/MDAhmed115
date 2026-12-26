@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 44" width="260" height="44" role="img" aria-label="LinkedIn"><style>@keyframes glow{0%,100%{opacity:.45}50%{opacity:1}}
 @keyframes rise{0%{opacity:0;transform:translateY(8px)}12%,90%{opacity:1;transform:none}100%{opacity:0}}
 @keyframes type{0%{width:0}35%,100%{width:420px}}
-.g{animation:glow 3s ease-in-out infinite}.r{animation:rise 8s ease-out infinite both}.t{animation:type 7s steps(40) infinite}
+.g{animation:glow 3s ease-in-out infinite}.r{animation:rise 14s ease-out infinite both}.t{animation:type 7s steps(40) infinite}
 @media (prefers-reduced-motion:reduce){.g,.r,.t{animation:none}.s{display:none}}</style><rect x=".5" y=".5" width="259" height="43" rx="12" fill="#0d120f" stroke="#1f2d24"/><rect x="20" y="17" width="10" height="10" rx="2" fill="#39d353" class="g"/><text x="130" y="28" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" fill="#e6edf3" text-anchor="middle" font-weight="700">LinkedIn</text></svg>
