@@ -69,6 +69,16 @@ def pop(x,y,w,f,on,off,inner='',extra=''):
     for a in ('width','height'): out+=an(a,[B,B,w,w,0,0])
     return out+show(on,.3,off)+inner+'</rect>'
 
+def group(rects,cx,cy,on,off,inner='',big=1.25):
+    """squares that move together share one animation, which is much lighter to draw"""
+    k=kt(on,.3,off)
+    return (f'<g transform="translate({cx:.1f} {cy:.1f})"><g opacity="0">{show(on,.3,off)}'
+            f'<animateTransform attributeName="transform" type="scale" values="{big};{big};1;1;.4;.4" {k}/>'
+            f'<g transform="translate({-cx:.1f} {-cy:.1f})"><g>{rects}{inner}</g></g></g></g>')
+
+def sq(x,y,w,f,extra=''):
+    return f'<rect class="s" x="{x}" y="{y}" width="{w}" height="{w}" rx="2" fill="{f}" {extra}/>'
+
 def card(name,w,h,body,label,static=False):
     if not static:  # plain shapes fade with this card's own timer
         body=re.sub(r'<rect (?![^>]*class="s")([^>]*?)/>',lambda m:f'<rect {m[1]} opacity="0">{show(.15)}</rect>',body)
@@ -81,8 +91,12 @@ def head(title,sub):
 
 def snake(x,y,count,step,w):
     """progress bar with a bright wave running along it"""
-    return ''.join(pop(x+i*step,y,w,G[1+i*5//count],.15+i*.8/count,DUR-EXIT+i*.5/count,
-                       idle('fill-opacity','.35;1;.35;.35',2,i*2/count/1.6,'keyTimes="0;.15;.3;1"')+lift(4,2,i*2/count/1.6)) for i in range(count))
+    out=''
+    for i in range(0,count,3):
+        ids=range(i,min(i+3,count))
+        out+=group(''.join(sq(x+j*step,y,w,G[1+j*5//count]) for j in ids),x+(i+1)*step+w/2,y+w/2,.15+i*.8/count,DUR-EXIT+i*.5/count,
+                   idle('fill-opacity','.35;1;.35;.35',2,i*2/count/1.6,'keyTimes="0;.15;.3;1"')+lift(4,2,i*2/count/1.6))
+    return out
 
 # classic 5x7 font: five column bytes per letter, A-Z then a-z
 FONT=bytes.fromhex(
@@ -97,28 +111,34 @@ def hero(src):
     global DUR
     DUR=14
     im=ImageOps.autocontrast(ImageOps.fit(Image.open(src).convert('L'),(30,30)),cutoff=2)
-    b=''
+    b=''.join(sq(25+x*7,25+y*7,6,G[0]) for y in range(30) for x in range(30))
+    rings={}
     for y in range(30):
         for x in range(30):
-            r=math.hypot(x-14.5,y-14.5)/20.5
+            ring=int(math.hypot(x-14.5,y-14.5)/20.5*12)
             v=min(5,im.getpixel((x,y))*6//256)
-            wave=idle('fill-opacity','1;.55;1',3,r*2) if v>1 else ''
-            b+=box(25+x*7,25+y*7,6,6,G[0],'class="s"')+f'<rect class="s" x="{25+x*7}" y="{25+y*7}" width="6" height="6" rx="2" fill="{G[v]}" opacity="0">{cyc(.01+r*.14,.88+(1-r)*.06)}{wave}</rect>'
+            rings.setdefault(ring,'')
+            rings[ring]+=sq(25+x*7,25+y*7,6,G[v])
+    for ring,rects in rings.items():
+        r=ring/12
+        b+=f'<g opacity="0">{rects}{cyc(.01+r*.14,.88+(1-r)*.06)}{idle("fill-opacity","1;.6;1",3,r*2)}</g>'
     b+=T(265,55,f'~/{USER} $ whoami',13,'#75847a')
     name=C['name'];p=min(4.4,540/(len(name)*6));white=''
     for i,ch in enumerate(name):
         o=ord(ch);k=o-65 if 65<=o<=90 else o-71 if 97<=o<=122 else None
         for col in range(5):
-            x=265+(i*6+col)*p;t=(i*6+col)/(len(name)*6)
+            x=265+(i*6+col)*p;t=(i*6+col)/(len(name)*6);column=''
             for row in range(7):
                 y=75+row*p;on=.03+t*.15;off=.88+t*.05
                 if k is not None and FONT[k*5+col]>>row&1:
                     px=f'<rect class="s" x="{x:.1f}" y="{y:.1f}" width="{p-.8:.1f}" height="{p-.8:.1f}"'
-                    b+=f'{px} fill="{G[4]}" opacity="0">{cyc(on,off)}</rect>'
+                    column+=f'{px} fill="{G[4]}"/>'
                     white+=f'{px} fill="#f0fff0"/>'
-                if (col*5+row*3+i*7)%4==0:
+                if (col*5+row*3+i*7)%8==0:
                     b+=(f'<rect class="s" x="{x:.1f}" y="{y:.1f}" width="{p-.8:.1f}" height="{p-.8:.1f}" fill="{G[1+(row+i)%3]}" opacity="0">'
                         f'<animate attributeName="opacity" calcMode="discrete" values="0;1;0;1;0" keyTimes="0;{max(.001,on-.025):.3f};{on-.012:.3f};{on-.006:.3f};{on+.01:.3f}" dur="{DUR}s" repeatCount="indefinite"/></rect>')
+            if column:
+                b+=f'<g opacity="0">{column}{cyc(.03+t*.15,.88+t*.05)}</g>'
     # a glint crosses the finished name twice before it leaves
     b+=(f'<clipPath id="glint"><polygon points="0,70 34,70 18,112 -16,112"><animateTransform attributeName="transform" type="translate" '
         f'values="220 0;220 0;840 0;220 0;840 0;840 0" keyTimes="0;.35;.47;.4701;.59;1" dur="{DUR}s" repeatCount="indefinite"/></polygon></clipPath>'
@@ -147,7 +167,7 @@ def about(D,best):
     global DUR
     DUR=11
     b=head('About','git log --graph')+T(24,58,'$ git log --graph --oneline --decorate',13,'#75847a')
-    b+=box(304,47,8,13,G[4],'class="s" opacity="0"').replace('/>','>'+show(1)+idle('fill-opacity','1;1;0;0',1,0,'calcMode="discrete"')+'</rect>')
+    b+=box(324,47,8,13,G[4],'class="s" opacity="0"').replace('/>','>'+show(1)+idle('fill-opacity','1;1;0;0',1,0,'calcMode="discrete"')+'</rect>')
     b+=box(29,80,2,64,G[2])
     b+=f'<circle cx="30" cy="80" r="3" fill="{G[5]}" opacity="0">{show(1)}{idle("cy","80;146",1.6)}</circle>'
     for i,t in enumerate((f"(HEAD -> main) Building with {C['stack']}",f"{D['total']} contributions in the last 12 months",f"Longest streak: {best} days")):
@@ -188,9 +208,9 @@ def langs(D):
     col=['#aff5b4','#3fdc5a','#229a3c','#12662b','#0b3d1d']
     b=head('Languages','by repository')
     cells=[col[i] for i,c in enumerate(n) for _ in range(c)] or [G[0]]*100
-    for k,f in enumerate(cells):
-        r,c=divmod(k,10)  # colours stay fixed; a ripple lifts the squares
-        b+=pop(20+c*19,52+r*19,16,f,.1+k*.009,DUR-EXIT+(r+c)*.025,lift(4,3,1.5+(r+c)*.07))
+    for r in range(10):  # colours stay fixed; a ripple lifts the rows
+        rects=''.join(sq(20+c*19,52+r*19,16,f) for c,f in enumerate(cells[r*10:r*10+10]))
+        b+=group(rects,113,60+r*19,.1+r*.09,DUR-EXIT+r*.05,lift(4,3,1.5+r*.12),1.15)
     for i,((l,_),c) in enumerate(zip(top,n)):
         y=75+i*28
         b+=pop(232,y-10,11,col[i],.3+i*.15,DUR-EXIT+i*.05,lift(3,3,2+i*.15))+T(250,y,l,12)+T(390,y,f'{c}%',12,extra='text-anchor="end" font-weight="700"')
@@ -205,7 +225,7 @@ def contrib(D,cur,best,span):
     lo,hi=(span.split(' to ') if ' to ' in span else ('9','0'))
     if D['days']:
         first=dt.date.fromisoformat(D['days'][0][0]);first-=dt.timedelta((first.weekday()+1)%7)
-        month=None;last=-9
+        month=None;last=-9;weeks={}
         for date,n in D['days']:
             day=dt.date.fromisoformat(date);w,wd=divmod((day-first).days,7);x=round(52+w*10.4,1)
             if wd==0 and day.month!=month:
@@ -213,7 +233,11 @@ def contrib(D,cur,best,span):
                 if w-last>2: b+=T(x,54,day.strftime('%b'),9,'#75847a');last=w
             ring='stroke="#e6edf3" stroke-width="1"' if lo<=date<=hi else ''
             beat=idle('fill-opacity','1;.25;1',1.5,w*.04) if n else idle('fill-opacity','1;1;.35;1;1',3.5,w*.03,'keyTimes="0;.4;.5;.6;1"')
-            b+=pop(x,62+wd*10.4,8.5,G[math.ceil(n/mx*5)] if n else '#1d2a21',.1+w*.016+wd*.01,DUR-EXIT+w*.007,beat,ring)
+            weeks.setdefault(w,'')
+            fill=G[math.ceil(n/mx*5)] if n else '#1d2a21'
+            weeks[w]+=sq(x,round(62+wd*10.4,1),8.5,fill,ring)
+        for w,rects in weeks.items():
+            b+=group(rects,56+w*10.4,98,.1+w*.016,DUR-EXIT+w*.007,idle('fill-opacity','1;.4;1',2,w*.05))
         for name,row in (('Mon',1),('Wed',3),('Fri',5)): b+=T(20,70+row*10.4,name,9,'#75847a')
     b+=''.join(box(610,42+i*8,3,3,G[1]) for i in range(16))
     for i,(k,v,sub,f) in enumerate((('Total contributions',D['total'],'last 12 months','#e6edf3'),('Current streak',f'{cur} days','' if cur else 'no active streak','#e6edf3'),('Longest streak',f'{best} days',span,G[4]))):
@@ -240,7 +264,7 @@ def cards(D):
         b+=T(20,82,f"github.com/{USER}/{p['repo']}",10,'#75847a')
         b+=f'<circle cx="25" cy="103" r="5" fill="{G[4]}">{idle("r","5;6.5;5",1.6)}</circle>'+T(36,107,p['lang'],11)+T(390,107,f'★ {stars}',11,'#75847a',extra='text-anchor="end"')
         card(f'project{i+1}',410,125,zoom(b,205,62),p['repo'])
-    for i,(k,label) in enumerate((('github','GitHub'),('portfolio','My portfolio'),('linkedin','LinkedIn'))):
+    for i,(k,label) in enumerate((('github','All repos'),('portfolio','My portfolio'),('linkedin','LinkedIn'))):
         DUR=9+i
         b=pop(20,17,10,G[4],.3,DUR-EXIT,idle('fill-opacity','1;.2;1',1.2))+T(130,28,label,15,extra='text-anchor="middle" font-weight="700"')
         card(k,260,44,zoom(b,130,22),label)
@@ -253,7 +277,7 @@ def readme():
     u=f'https://github.com/{USER}'
     img=lambda n,w,alt:f'<img src="assets/{n}.svg" width="{w}" alt="{e(alt)}">'
     pr=''.join(f'<a href="{u}/{p["repo"]}">{img(f"project{i+1}","49%",p["repo"])}</a>'+('\n' if i%2==0 else '<br>\n') for i,p in enumerate(C['projects']))
-    links=''.join(f'<a href="{h}">{img(n,"260",n)}</a><br>\n' for n,h in (('github',u),('portfolio',C['portfolio']),('linkedin',C['linkedin'])))
+    links=''.join(f'<a href="{h}">{img(n,"260",n)}</a><br>\n' for n,h in (('github',u+'?tab=repositories'),('portfolio',C['portfolio']),('linkedin',C['linkedin'])))
     (R/'README.md').write_text(f'''<p align="center">
 {img("hero","100%",C["name"])}<br>
 {img("about","100%","About")}<br>
