@@ -1,9 +1,9 @@
 <p align="center">
 <img src="assets/v/hero-5498afa9.svg" width="100%" alt="Muhammed Ahmed Ashfaq"><br>
-<img src="assets/v/about-2a78bdb9.svg" width="100%" alt="About"><br>
-<img src="assets/v/stats-88c71a53.svg" width="49%" alt="Stats">
+<img src="assets/v/about-f389acc1.svg" width="100%" alt="About"><br>
+<img src="assets/v/stats-62707d85.svg" width="49%" alt="Stats">
 <img src="assets/v/languages-063160c3.svg" width="49%" alt="Languages"><br>
-<img src="assets/v/contributions-2050e5d9.svg" width="100%" alt="Contributions">
+<img src="assets/v/contributions-0ba05e7c.svg" width="100%" alt="Contributions">
 </p>
 
 <p align="center">
