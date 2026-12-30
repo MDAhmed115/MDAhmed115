@@ -3,7 +3,7 @@
 <img src="assets/v/about-82ac504f.svg" width="100%" alt="About"><br>
 <img src="assets/v/stats-946aec62.svg" width="49%" alt="Stats">
 <img src="assets/v/languages-063160c3.svg" width="49%" alt="Languages"><br>
-<img src="assets/v/contributions-98f6c64b.svg" width="100%" alt="Contributions">
+<img src="assets/v/contributions-ced02ca1.svg" width="100%" alt="Contributions">
 </p>
 
 <p align="center">
